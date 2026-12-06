@@ -1,8 +1,10 @@
 """Application configuration for TrustVault."""
 
 import os
+import socket
 from datetime import timedelta
 from pathlib import Path
+from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
 
 from dotenv import load_dotenv
 
@@ -17,10 +19,34 @@ def _normalize_database_url(raw_url: str) -> str:
     if not raw_url:
         return ""
     if raw_url.startswith("postgres://"):
-        return "postgresql+psycopg://" + raw_url[len("postgres://") :]
-    if raw_url.startswith("postgresql://") and "+psycopg" not in raw_url:
-        return "postgresql+psycopg://" + raw_url[len("postgresql://") :]
-    return raw_url
+        normalized = "postgresql+psycopg://" + raw_url[len("postgres://") :]
+    elif raw_url.startswith("postgresql://") and "+psycopg" not in raw_url:
+        normalized = "postgresql+psycopg://" + raw_url[len("postgresql://") :]
+    else:
+        normalized = raw_url
+
+    # Fallback DNS resolution when local network DNS refuses cloud DB CNAME lookups
+    try:
+        parsed = urlparse(normalized)
+        host = parsed.hostname
+        qs = parse_qs(parsed.query)
+        if host and "hostaddr" not in qs:
+            try:
+                socket.getaddrinfo(host, parsed.port or 5432)
+            except socket.gaierror:
+                import dns.resolver  # optional fallback via public resolvers
+
+                resolver = dns.resolver.Resolver(configure=False)
+                resolver.nameservers = ["8.8.8.8", "1.1.1.1"]
+                resolver.lifetime = 3.0
+                answers = resolver.resolve(host, "A")
+                ipv4 = str(answers[0])
+                new_query = f"{parsed.query}&hostaddr={ipv4}" if parsed.query else f"hostaddr={ipv4}"
+                normalized = urlunparse(parsed._replace(query=new_query))
+    except Exception:
+        pass
+
+    return normalized
 
 
 def _parse_bool(value: str | None, default: bool = False) -> bool:

@@ -13,8 +13,10 @@ from tests.conftest import login_user, promote_to_admin, register_user, sample_p
 def test_g5_audit_completeness_immutability_and_tamper_detection(app, make_client):
     alice = make_client()
     bob = make_client()
-    register_user(alice, "Alice", "alice@example.com")
-    register_user(bob, "Bob", "bob@example.com")
+    ra = register_user(alice, "Alice", "alice@example.com")
+    assert ra.status_code == 201, ra.get_data(as_text=True)
+    rb = register_user(bob, "Bob", "bob@example.com")
+    assert rb.status_code == 201, rb.get_data(as_text=True)
     _, alice_csrf = login_user(alice, "alice@example.com")
     _, bob_csrf = login_user(bob, "bob@example.com")
 
@@ -25,6 +27,7 @@ def test_g5_audit_completeness_immutability_and_tamper_detection(app, make_clien
         content_type="multipart/form-data",
         headers={"X-CSRFToken": alice_csrf},
     )
+    assert up_res.status_code == 201, up_res.get_data(as_text=True)
     doc_id = up_res.get_json()["document"]["id"]
 
     share_res = alice.post(
@@ -32,6 +35,7 @@ def test_g5_audit_completeness_immutability_and_tamper_detection(app, make_clien
         json={"recipient_email": "bob@example.com", "permission": "VIEW"},
         headers={"X-CSRFToken": alice_csrf},
     )
+    assert share_res.status_code == 201, share_res.get_data(as_text=True)
     perm_id = share_res.get_json()["permission"]["id"]
 
     # Bob views (SUCCESS) and tries to download (FAILURE -> PERMISSION_DENIED)
@@ -80,17 +84,19 @@ def test_g5_audit_completeness_immutability_and_tamper_detection(app, make_clien
             {"h": original_hash, "id": target_id},
         )
         db.session.commit()
-        assert verify_audit_chain()["valid"] is True
+        restored_report = verify_audit_chain()
+        assert restored_report["valid"] is True, restored_report
 
         # 2. Reorder two rows by swapping their timestamps -> verification MUST fail
-        e3, e4 = entries[2], entries[3]
+        e3_id, e3_ts = entries[2].id, entries[2].timestamp
+        e4_id, e4_ts = entries[3].id, entries[3].timestamp
         db.session.execute(
             sa.text("UPDATE audit_logs SET timestamp = :ts WHERE id = :id"),
-            {"ts": e4.timestamp, "id": e3.id},
+            {"ts": e4_ts, "id": e3_id},
         )
         db.session.execute(
             sa.text("UPDATE audit_logs SET timestamp = :ts WHERE id = :id"),
-            {"ts": e3.timestamp, "id": e4.id},
+            {"ts": e3_ts, "id": e4_id},
         )
         db.session.commit()
         assert verify_audit_chain()["valid"] is False
@@ -98,17 +104,17 @@ def test_g5_audit_completeness_immutability_and_tamper_detection(app, make_clien
         # Restore timestamps
         db.session.execute(
             sa.text("UPDATE audit_logs SET timestamp = :ts WHERE id = :id"),
-            {"ts": e3.timestamp, "id": e3.id},
+            {"ts": e3_ts, "id": e3_id},
         )
         db.session.execute(
             sa.text("UPDATE audit_logs SET timestamp = :ts WHERE id = :id"),
-            {"ts": e4.timestamp, "id": e4.id},
+            {"ts": e4_ts, "id": e4_id},
         )
         db.session.commit()
         assert verify_audit_chain()["valid"] is True
 
         # 3. Delete a middle audit record -> verification MUST fail
-        db.session.execute(sa.text("DELETE FROM audit_logs WHERE id = :id"), {"id": entries[3].id})
+        db.session.execute(sa.text("DELETE FROM audit_logs WHERE id = :id"), {"id": e4_id})
         db.session.commit()
         tamper_report = verify_audit_chain()
         assert tamper_report["valid"] is False

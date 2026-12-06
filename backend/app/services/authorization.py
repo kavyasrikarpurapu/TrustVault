@@ -51,11 +51,16 @@ def require_authenticated_user(user: User | None) -> User:
 
 def _lock_document(document_uuid, exclusive: bool = False) -> Document | None:
     """Fetch non-deleted document with PostgreSQL row-level locking."""
-    query = db.session.query(Document).filter(
-        Document.id == document_uuid,
-        Document.is_deleted.is_(False),
+    query = (
+        db.session.query(Document)
+        .populate_existing()
+        .filter(
+            Document.id == document_uuid,
+            Document.is_deleted.is_(False),
+        )
     )
-    dialect_name = db.session.bind.dialect.name if db.session.bind else ""
+    bind = db.session.get_bind()
+    dialect_name = bind.dialect.name if bind else ""
     if dialect_name == "postgresql":
         # FOR UPDATE serializes mutations (share/revoke/delete); FOR SHARE blocks behind
         # in-flight revocations so stale permissions cannot be read concurrently.
@@ -97,8 +102,7 @@ def authorize_document_access(
             )
         raise AuthorizationError("Document not found or access denied.", status_code=404)
 
-    # Bypass any stale SQLAlchemy session cache before reading authorization state
-    db.session.expire_all()
+    # Fetch fresh non-deleted document with PostgreSQL row lock
     document = _lock_document(doc_uuid, exclusive=exclusive_lock)
 
     if document is None:
@@ -125,11 +129,16 @@ def authorize_document_access(
         return AuthzDecision(document=document, effective_role="ADMIN")
 
     # Steps 4, 5, 6: Check active vs revoked permission records freshly in PostgreSQL
-    perm_query = db.session.query(DocumentPermission).filter(
-        DocumentPermission.document_id == document.id,
-        DocumentPermission.shared_with_id == actor.id,
+    perm_query = (
+        db.session.query(DocumentPermission)
+        .populate_existing()
+        .filter(
+            DocumentPermission.document_id == document.id,
+            DocumentPermission.shared_with_id == actor.id,
+        )
     )
-    dialect_name = db.session.bind.dialect.name if db.session.bind else ""
+    bind = db.session.get_bind()
+    dialect_name = bind.dialect.name if bind else ""
     if dialect_name == "postgresql":
         perm_query = perm_query.with_for_update(read=not exclusive_lock)
 
@@ -232,7 +241,8 @@ def revoke_permission_atomically(
         DocumentPermission.id == perm_uuid,
         DocumentPermission.document_id == decision.document.id,
     )
-    dialect_name = db.session.bind.dialect.name if db.session.bind else ""
+    bind = db.session.get_bind()
+    dialect_name = bind.dialect.name if bind else ""
     if dialect_name == "postgresql":
         perm_query = perm_query.with_for_update()
 

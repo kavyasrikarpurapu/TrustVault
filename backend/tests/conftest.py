@@ -1,6 +1,5 @@
 """Shared pytest fixtures configured against a real PostgreSQL test database."""
 
-import os
 import sys
 from pathlib import Path
 
@@ -42,27 +41,50 @@ def pg_uri():
     return uri
 
 
-@pytest.fixture()
-def app(tmp_path, pg_uri):
-    """Create a fresh Flask app per test with isolated private storage & external anchor file."""
-
-    class IsolatedTestConfig(TestingConfig):
-        SQLALCHEMY_DATABASE_URI = pg_uri
-        LOCAL_STORAGE_PATH = str(tmp_path / "private_storage")
-        AUDIT_ANCHOR_MODE = "local_file"
-        AUDIT_ANCHOR_PATH = str(tmp_path / "anchors.jsonl")
-        AUDIT_ANCHOR_INTERVAL_EVENTS = 1
-        MAX_UPLOAD_BYTES = 1024 * 1024  # 1 MB for fast oversized-file testing
-        AUTH_RATE_LIMIT_MAX_ATTEMPTS = 5
-        AUTH_RATE_LIMIT_WINDOW_SECONDS = 300
-
-    flask_app = create_app(IsolatedTestConfig)
+@pytest.fixture(scope="session")
+def base_app(pg_uri):
+    """Create schema once per test session on the isolated PostgreSQL test database."""
+    flask_app = create_app(TestingConfig)
     with flask_app.app_context():
         db.drop_all()
         db.create_all()
-        yield flask_app
+        db.session.remove()
+
+    yield flask_app
+
+    with flask_app.app_context():
         db.session.remove()
         db.drop_all()
+        db.engine.dispose()
+
+
+@pytest.fixture()
+def app(base_app, tmp_path):
+    """Provide an isolated per-test storage/anchor directory and truncated PostgreSQL tables."""
+    base_app.config.update(
+        LOCAL_STORAGE_PATH=str(tmp_path / "private_storage"),
+        AUDIT_ANCHOR_MODE="local_file",
+        AUDIT_ANCHOR_PATH=str(tmp_path / "anchors.jsonl"),
+        AUDIT_ANCHOR_INTERVAL_EVENTS=1,
+        MAX_UPLOAD_BYTES=1024 * 1024,  # 1 MB for fast oversized-file testing
+        AUTH_RATE_LIMIT_MAX_ATTEMPTS=5,
+        AUTH_RATE_LIMIT_WINDOW_SECONDS=300,
+        STORAGE_BACKEND="local_private",
+    )
+    with base_app.app_context():
+        db.session.execute(
+            sa.text(
+                "TRUNCATE TABLE audit_logs, auth_attempts, document_permissions, "
+                "documents, user_sessions, users RESTART IDENTITY CASCADE"
+            )
+        )
+        db.session.commit()
+        db.session.remove()
+
+    yield base_app
+
+    with base_app.app_context():
+        db.session.remove()
 
 
 @pytest.fixture()

@@ -148,7 +148,8 @@ def _load_external_anchors() -> list[dict]:
 
 def _acquire_audit_chain_lock() -> None:
     """Serialize concurrent audit writes across database sessions."""
-    dialect_name = db.session.bind.dialect.name if db.session.bind else ""
+    bind = db.session.get_bind()
+    dialect_name = bind.dialect.name if bind else ""
     if dialect_name == "postgresql":
         db.session.execute(
             sa.text("SELECT pg_advisory_xact_lock(:lock_id)"),
@@ -177,7 +178,12 @@ def record_audit_event(
 
     _acquire_audit_chain_lock()
 
-    last_entry = db.session.query(AuditLog).order_by(AuditLog.id.desc()).first()
+    last_entry = (
+        db.session.query(AuditLog)
+        .populate_existing()
+        .order_by(AuditLog.id.desc())
+        .first()
+    )
     if last_entry is None:
         next_id = 1
         previous_hash = GENESIS_HASH

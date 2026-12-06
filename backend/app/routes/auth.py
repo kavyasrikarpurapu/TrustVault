@@ -2,7 +2,7 @@
 
 from datetime import timedelta
 
-from flask import Blueprint, current_app, jsonify, request, session
+from flask import Blueprint, current_app, g, jsonify, request, session
 from flask_login import current_user, login_required, login_user, logout_user
 from flask_wtf.csrf import generate_csrf
 from sqlalchemy.exc import IntegrityError
@@ -169,8 +169,9 @@ def login():
     )
     db.session.commit()
 
-    # Rotate Flask session cookie and bind opaque server session ID
+    # Rotate Flask session cookie, clear cached request CSRF token, and bind server session ID
     session.clear()
+    g.pop("csrf_token", None)
     session["sid"] = raw_token
     session.permanent = True
     login_user(user, remember=False)
@@ -198,6 +199,7 @@ def logout():
         srv_sess = UserSession.query.filter_by(token_hash=hash_session_token(raw_token)).first()
         if srv_sess and srv_sess.revoked_at is None:
             srv_sess.revoked_at = utc_now()
+            db.session.flush()
 
     record_audit_event(
         actor_id=current_user.id,
