@@ -1,0 +1,122 @@
+"""Shared pytest fixtures configured against a real PostgreSQL test database."""
+
+import os
+import sys
+from pathlib import Path
+
+import pytest
+import sqlalchemy as sa
+
+BACKEND_DIR = Path(__file__).resolve().parent.parent
+if str(BACKEND_DIR) not in sys.path:
+    sys.path.insert(0, str(BACKEND_DIR))
+
+from app import create_app
+from app.extensions import db
+from app.models import User
+from config import TestingConfig
+
+
+def _verify_postgres_available(uri: str) -> None:
+    if not uri or not uri.startswith("postgresql"):
+        pytest.fail(
+            f"TrustVault security tests require a real PostgreSQL database (TEST_DATABASE_URL), got: {uri!r}"
+        )
+    engine = sa.create_engine(uri)
+    try:
+        with engine.connect() as conn:
+            conn.execute(sa.text("SELECT 1"))
+    except Exception as exc:
+        pytest.fail(
+            f"Could not connect to PostgreSQL test database ({uri}). "
+            f"Set TEST_DATABASE_URL to a reachable PostgreSQL instance. Error: {exc}"
+        )
+    finally:
+        engine.dispose()
+
+
+@pytest.fixture(scope="session")
+def pg_uri():
+    uri = TestingConfig.SQLALCHEMY_DATABASE_URI
+    _verify_postgres_available(uri)
+    return uri
+
+
+@pytest.fixture()
+def app(tmp_path, pg_uri):
+    """Create a fresh Flask app per test with isolated private storage & external anchor file."""
+
+    class IsolatedTestConfig(TestingConfig):
+        SQLALCHEMY_DATABASE_URI = pg_uri
+        LOCAL_STORAGE_PATH = str(tmp_path / "private_storage")
+        AUDIT_ANCHOR_MODE = "local_file"
+        AUDIT_ANCHOR_PATH = str(tmp_path / "anchors.jsonl")
+        AUDIT_ANCHOR_INTERVAL_EVENTS = 1
+        MAX_UPLOAD_BYTES = 1024 * 1024  # 1 MB for fast oversized-file testing
+        AUTH_RATE_LIMIT_MAX_ATTEMPTS = 5
+        AUTH_RATE_LIMIT_WINDOW_SECONDS = 300
+
+    flask_app = create_app(IsolatedTestConfig)
+    with flask_app.app_context():
+        db.drop_all()
+        db.create_all()
+        yield flask_app
+        db.session.remove()
+        db.drop_all()
+
+
+@pytest.fixture()
+def make_client(app):
+    """Factory returning an independent test client (separate cookie jar & session)."""
+
+    def _factory():
+        return app.test_client()
+
+    return _factory
+
+
+def get_csrf_token(client) -> str:
+    res = client.get("/api/auth/csrf-token")
+    assert res.status_code == 200
+    return res.get_json()["csrf_token"]
+
+
+def register_user(client, username: str, email: str, password: str = "StrongPass123"):
+    csrf = get_csrf_token(client)
+    return client.post(
+        "/api/auth/register",
+        json={
+            "username": username,
+            "email": email,
+            "password": password,
+            "confirm_password": password,
+        },
+        headers={"X-CSRFToken": csrf},
+    )
+
+
+def login_user(client, email: str, password: str = "StrongPass123"):
+    csrf = get_csrf_token(client)
+    res = client.post(
+        "/api/auth/login",
+        json={"email": email, "password": password},
+        headers={"X-CSRFToken": csrf},
+    )
+    if res.status_code == 200:
+        csrf = res.get_json()["csrf_token"]
+    return res, csrf
+
+
+def promote_to_admin(app, email: str) -> None:
+    """Test-only helper to assign ADMIN role directly in PostgreSQL."""
+    with app.app_context():
+        user = User.query.filter_by(email=email.lower()).first()
+        assert user is not None
+        user.role = "ADMIN"
+        db.session.commit()
+
+
+def sample_pdf_bytes(text: str = "TrustVault Confidential") -> bytes:
+    """Minimal structurally valid PDF bytes."""
+    body = f"%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\n% {text}\n%%EOF\n"
+    return body.encode("utf-8")
