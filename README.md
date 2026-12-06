@@ -17,7 +17,7 @@ TrustVault is a full-stack, zero-trust document sharing platform built with **Re
 - **Frontend**: React 19, Vite, React Router DOM, Axios, Lucide React, CSS3
 - **Backend**: Python 3.12, Flask 3.1, Flask-SQLAlchemy, Flask-Migrate, Flask-Login, Flask-WTF, Flask-Cors, Werkzeug, Gunicorn
 - **Database**: PostgreSQL (`psycopg3` / Neon in production)
-- **Storage**: Private S3-compatible object storage (`boto3`) or isolated local private directory (`local_private` for dev/test)
+- **Storage**: Private Supabase Storage (`trustvault-documents` bucket via `supabase` Python SDK), S3-compatible private storage (`boto3`), or isolated local private directory (`local_private` for dev/test)
 - **Testing**: Pytest + Flask test client against a real PostgreSQL test database
 
 ---
@@ -122,8 +122,9 @@ $env:TEST_DATABASE_URL="postgresql+psycopg://postgres:postgres@localhost:5432/tr
 | `FRONTEND_URL` | Exact CORS origin of React app (no trailing slash) |
 | `SESSION_COOKIE_SECURE` | `true` in HTTPS production, `false` on local HTTP |
 | `SESSION_COOKIE_SAMESITE` | `Lax` (same-site) or `None` (cross-site HTTPS with `Secure=true`) |
-| `STORAGE_BACKEND` | `s3` (production private bucket) or `local_private` (dev/test) |
-| `S3_BUCKET_NAME`, `S3_ENDPOINT_URL`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Private S3 / Cloudflare R2 credentials |
+| `STORAGE_BACKEND` | `supabase` (private Supabase bucket), `s3`, or `local_private` |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_BUCKET` | Backend-only Supabase Storage settings (`SUPABASE_BUCKET=trustvault-documents`) |
+| `S3_BUCKET_NAME`, `S3_ENDPOINT_URL`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Optional private S3 / Cloudflare R2 credentials |
 | `AUDIT_ANCHOR_MODE` | `local_file`, `webhook`, or `disabled` |
 | `AUDIT_ANCHOR_HMAC_KEY` | Independent HMAC secret for external anchor signatures |
 

@@ -38,4 +38,9 @@ This log documents the real development progression of TrustVault, including arc
 - **Goal**: Implement G1–G5 tests plus session expiration, CSRF, brute-force, concurrent revocation, SQLi, and admin RBAC tests.
 - **Issue Caught**: While checking `FlaskClient.get_cookie` against Werkzeug 3.1.8, discovered Werkzeug's `Cookie` dataclass exposes `.key` rather than `.name` (`http.cookiejar.Cookie` style).
 - **Fix**: Updated `test_auth.py` and `test_revocation.py` to use `cookie.key` and verified `pytest --collect-only` collects all 15 tests cleanly.
-- **Pending Verification**: Live execution of `flask db upgrade`, `pytest -v` against PostgreSQL, and live deployment verification on Neon / Render / Vercel await external PostgreSQL and cloud provider credentials.
+## Stage 7: Private Supabase Storage Integration
+- **Goal**: Add `STORAGE_BACKEND=supabase` using the official Supabase Python SDK (`supabase` / `storage3`) targeting the private `trustvault-documents` bucket without generating public URLs or exposing credentials to React.
+- **Security Catch**:
+  - Noticed credentials had been pasted into `backend/.env.example` (tracked by Git) with masked `••••` bullets in `SUPABASE_SERVICE_ROLE_KEY`, and no `backend/.env` existed yet.
+  - **Fix**: Restored `backend/.env.example` to safe template placeholders, created gitignored `backend/.env` with `STORAGE_BACKEND=supabase` and `SUPABASE_BUCKET=trustvault-documents`, added explicit validation in `StorageService._get_supabase_bucket()` to reject missing/masked keys, and added unit + E2E tests in `backend/tests/test_supabase_storage.py`.
+- **Verified**: `test_supabase_storage_service_unit_roundtrip` and `test_supabase_storage_rejects_missing_or_masked_credentials` passed via `pytest`. Full HTTP E2E tests (`test_supabase_http_upload_view_download_and_immediate_revocation`) remain ready to execute as soon as a live PostgreSQL `TEST_DATABASE_URL` is configured.

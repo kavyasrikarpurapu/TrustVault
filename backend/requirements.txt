@@ -13,5 +13,6 @@ email_validator==2.2.0
 cryptography==49.0.0
 pillow==12.1.1
 boto3==1.37.24
+supabase>=2.11.0
 gunicorn==23.0.0
 pytest==8.3.5

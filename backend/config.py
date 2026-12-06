@@ -79,6 +79,11 @@ class Config:
     S3_ACCESS_KEY_ID = os.getenv("S3_ACCESS_KEY_ID", "")
     S3_SECRET_ACCESS_KEY = os.getenv("S3_SECRET_ACCESS_KEY", "")
 
+    # Private Supabase Storage (backend-only service role key; never exposed to React)
+    SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip()
+    SUPABASE_SERVICE_ROLE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip()
+    SUPABASE_BUCKET = os.getenv("SUPABASE_BUCKET", "trustvault-documents").strip() or "trustvault-documents"
+
     # Tamper-evident audit log anchoring
     AUDIT_ANCHOR_MODE = os.getenv("AUDIT_ANCHOR_MODE", "local_file").strip().lower()
     AUDIT_ANCHOR_PATH = os.getenv(

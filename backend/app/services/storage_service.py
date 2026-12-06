@@ -1,8 +1,12 @@
 """Private object storage abstraction for TrustVault.
 
-Documents are stored strictly in private object storage (S3/R2 compatible bucket
-with no public ACLs, or an isolated private directory outside the web root for
-local development/testing). Public storage URLs are never generated or exposed.
+Supports:
+- "supabase": Private Supabase Storage bucket via the official Supabase Python SDK
+- "s3": Private S3 / Cloudflare R2 / MinIO bucket via boto3
+- "local_private": Isolated local filesystem directory outside the web root
+
+Public storage URLs are never generated or exposed. All downloads and inline
+views are authorized against PostgreSQL and streamed through the Flask backend.
 """
 
 import os
@@ -12,6 +16,8 @@ from pathlib import Path
 import boto3
 from botocore.exceptions import BotoCoreError, ClientError
 from flask import current_app
+from supabase import Client, create_client
+from storage3.utils import StorageException
 
 
 class StorageError(Exception):
@@ -25,26 +31,47 @@ def generate_storage_key(extension: str) -> str:
 
 
 class StorageService:
-    """Unified private storage interface supporting S3-compatible buckets and private local storage."""
+    """Unified private storage interface supporting Supabase, S3-compatible buckets, and local storage."""
 
     def __init__(self) -> None:
-        self._s3_client = None
+        self._s3_clients: dict[tuple[str, str, str, str], object] = {}
+        self._supabase_clients: dict[tuple[str, str], Client] = {}
 
     def _backend(self) -> str:
-        return current_app.config.get("STORAGE_BACKEND", "local_private").lower()
+        return current_app.config.get("STORAGE_BACKEND", "local_private").strip().lower()
 
     def _get_s3_client(self):
-        if self._s3_client is None:
-            endpoint_url = current_app.config.get("S3_ENDPOINT_URL") or None
-            region = current_app.config.get("S3_REGION") or "auto"
-            self._s3_client = boto3.client(
+        endpoint_url = current_app.config.get("S3_ENDPOINT_URL") or ""
+        region = current_app.config.get("S3_REGION") or "auto"
+        access_key = current_app.config.get("S3_ACCESS_KEY_ID") or ""
+        secret_key = current_app.config.get("S3_SECRET_ACCESS_KEY") or ""
+        cache_key = (endpoint_url, region, access_key, secret_key)
+
+        if cache_key not in self._s3_clients:
+            self._s3_clients[cache_key] = boto3.client(
                 "s3",
-                endpoint_url=endpoint_url,
+                endpoint_url=endpoint_url or None,
                 region_name=region,
-                aws_access_key_id=current_app.config.get("S3_ACCESS_KEY_ID"),
-                aws_secret_access_key=current_app.config.get("S3_SECRET_ACCESS_KEY"),
+                aws_access_key_id=access_key,
+                aws_secret_access_key=secret_key,
             )
-        return self._s3_client
+        return self._s3_clients[cache_key]
+
+    def _get_supabase_bucket(self):
+        url = (current_app.config.get("SUPABASE_URL") or "").strip()
+        service_key = (current_app.config.get("SUPABASE_SERVICE_ROLE_KEY") or "").strip()
+        bucket = (current_app.config.get("SUPABASE_BUCKET") or "trustvault-documents").strip()
+
+        if not url or not service_key or "\u2022" in service_key or "replace-with" in service_key:
+            raise StorageError("Supabase Storage credentials are missing or unconfigured.")
+        if not bucket:
+            raise StorageError("SUPABASE_BUCKET is not configured.")
+
+        cache_key = (url, service_key)
+        if cache_key not in self._supabase_clients:
+            self._supabase_clients[cache_key] = create_client(url, service_key)
+
+        return self._supabase_clients[cache_key].storage.from_(bucket)
 
     def _local_root(self) -> Path:
         root = Path(current_app.config["LOCAL_STORAGE_PATH"]).resolve()
@@ -60,8 +87,21 @@ class StorageService:
         return candidate
 
     def put_object(self, storage_key: str, data: bytes, content_type: str) -> None:
-        """Store file bytes privately."""
+        """Store file bytes privately without creating public URLs."""
         backend = self._backend()
+        if backend == "supabase":
+            try:
+                self._get_supabase_bucket().upload(
+                    path=storage_key,
+                    file=data,
+                    file_options={"content-type": content_type, "upsert": "false"},
+                )
+            except StorageError:
+                raise
+            except (StorageException, Exception) as exc:
+                raise StorageError("Failed to upload document to private Supabase Storage.") from exc
+            return
+
         if backend == "s3":
             bucket = current_app.config.get("S3_BUCKET_NAME")
             if not bucket:
@@ -75,7 +115,7 @@ class StorageService:
                     ACL="private",
                 )
             except (BotoCoreError, ClientError) as exc:
-                raise StorageError(f"Failed to upload object to private S3 storage: {exc}") from exc
+                raise StorageError("Failed to upload object to private S3 storage.") from exc
             return
 
         target = self._safe_local_path(storage_key)
@@ -86,6 +126,17 @@ class StorageService:
     def get_object_bytes(self, storage_key: str) -> bytes:
         """Retrieve file bytes for backend-authorized streaming only."""
         backend = self._backend()
+        if backend == "supabase":
+            try:
+                data = self._get_supabase_bucket().download(storage_key)
+                if not isinstance(data, (bytes, bytearray)):
+                    raise StorageError("Unexpected response type from Supabase Storage.")
+                return bytes(data)
+            except StorageError:
+                raise
+            except (StorageException, Exception) as exc:
+                raise StorageError("Failed to retrieve document from private Supabase Storage.") from exc
+
         if backend == "s3":
             bucket = current_app.config.get("S3_BUCKET_NAME")
             if not bucket:
@@ -94,7 +145,7 @@ class StorageService:
                 response = self._get_s3_client().get_object(Bucket=bucket, Key=storage_key)
                 return response["Body"].read()
             except (BotoCoreError, ClientError) as exc:
-                raise StorageError(f"Failed to retrieve object from private S3 storage: {exc}") from exc
+                raise StorageError("Failed to retrieve object from private S3 storage.") from exc
 
         target = self._safe_local_path(storage_key)
         if not target.is_file():
@@ -105,6 +156,15 @@ class StorageService:
     def delete_object(self, storage_key: str) -> None:
         """Delete file bytes from private object storage."""
         backend = self._backend()
+        if backend == "supabase":
+            try:
+                self._get_supabase_bucket().remove([storage_key])
+            except StorageError:
+                raise
+            except (StorageException, Exception) as exc:
+                raise StorageError("Failed to delete document from private Supabase Storage.") from exc
+            return
+
         if backend == "s3":
             bucket = current_app.config.get("S3_BUCKET_NAME")
             if not bucket:
@@ -112,7 +172,7 @@ class StorageService:
             try:
                 self._get_s3_client().delete_object(Bucket=bucket, Key=storage_key)
             except (BotoCoreError, ClientError) as exc:
-                raise StorageError(f"Failed to delete object from private S3 storage: {exc}") from exc
+                raise StorageError("Failed to delete object from private S3 storage.") from exc
             return
 
         target = self._safe_local_path(storage_key)
