@@ -7,6 +7,8 @@ services:
     startCommand: flask --app run.py db upgrade && gunicorn --workers 2 --threads 4 --bind 0.0.0.0:$PORT run:app
     healthCheckPath: /api/health
     envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
       - key: FLASK_ENV
         value: production
       - key: SESSION_COOKIE_SECURE
