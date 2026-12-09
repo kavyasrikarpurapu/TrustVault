@@ -65,7 +65,8 @@ def upload_document():
     try:
         storage_service.put_object(storage_key, file_bytes, mime_or_err)
     except StorageError as exc:
-        return jsonify({"error": "Failed to store document securely."}), 500
+        current_app.logger.error("Storage error during upload: %s", exc)
+        return jsonify({"error": f"Failed to store document securely: {exc}"}), 500
 
     doc = Document(
         owner_id=current_user.id,
@@ -90,6 +91,7 @@ def upload_document():
         )
         db.session.commit()
     except Exception:
+        current_app.logger.exception("Failed to persist uploaded document metadata.")
         db.session.rollback()
         try:
             storage_service.delete_object(storage_key)

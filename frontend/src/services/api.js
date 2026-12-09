@@ -2,6 +2,7 @@ import axios from "axios";
 
 // Keep CSRF token strictly in memory (never localStorage)
 let csrfTokenMemory = null;
+let pendingCsrfPromise = null;
 
 export function setCsrfToken(token) {
   csrfTokenMemory = token || null;
@@ -21,13 +22,26 @@ const api = axios.create({
   },
 });
 
+export async function refreshCsrfToken() {
+  if (!pendingCsrfPromise) {
+    pendingCsrfPromise = api
+      .get("/api/auth/csrf-token")
+      .then((res) => {
+        csrfTokenMemory = res.data?.csrf_token || null;
+        return csrfTokenMemory;
+      })
+      .finally(() => {
+        pendingCsrfPromise = null;
+      });
+  }
+  return pendingCsrfPromise;
+}
+
 export async function ensureCsrfToken() {
   if (csrfTokenMemory) {
     return csrfTokenMemory;
   }
-  const res = await api.get("/api/auth/csrf-token");
-  csrfTokenMemory = res.data?.csrf_token || null;
-  return csrfTokenMemory;
+  return refreshCsrfToken();
 }
 
 api.interceptors.request.use(async (config) => {
@@ -45,8 +59,29 @@ api.interceptors.request.use(async (config) => {
 
 api.interceptors.response.use(
   (response) => response,
-  (error) => {
-    if (error.response?.status === 400 && error.response?.data?.error?.includes("CSRF")) {
+  async (error) => {
+    const originalRequest = error.config;
+    const isCsrfError =
+      error.response?.status === 400 &&
+      typeof error.response?.data?.error === "string" &&
+      error.response.data.error.includes("CSRF");
+
+    if (isCsrfError && originalRequest && !originalRequest._csrfRetried) {
+      originalRequest._csrfRetried = true;
+      csrfTokenMemory = null;
+      try {
+        const freshToken = await refreshCsrfToken();
+        if (freshToken) {
+          originalRequest.headers = originalRequest.headers || {};
+          originalRequest.headers["X-CSRFToken"] = freshToken;
+          return api(originalRequest);
+        }
+      } catch {
+        // Fall through to reject with original error
+      }
+    }
+
+    if (isCsrfError) {
       csrfTokenMemory = null;
     }
     return Promise.reject(error);

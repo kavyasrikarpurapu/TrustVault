@@ -16,22 +16,39 @@ from app.models import User
 from config import TestingConfig
 
 
+def _redact_uri(uri: str) -> str:
+    if "@" in uri and "://" in uri:
+        scheme_user, rest = uri.split("://", 1)
+        creds, host_part = rest.split("@", 1)
+        user = creds.split(":", 1)[0]
+        return f"{scheme_user}://{user}:***@{host_part}"
+    return uri
+
+
 def _verify_postgres_available(uri: str) -> None:
+    import time
+
     if not uri or not uri.startswith("postgresql"):
         pytest.fail(
-            f"TrustVault security tests require a real PostgreSQL database (TEST_DATABASE_URL), got: {uri!r}"
+            f"TrustVault security tests require a real PostgreSQL database (TEST_DATABASE_URL), got: {_redact_uri(uri)!r}"
         )
-    engine = sa.create_engine(uri)
-    try:
-        with engine.connect() as conn:
-            conn.execute(sa.text("SELECT 1"))
-    except Exception as exc:
-        pytest.fail(
-            f"Could not connect to PostgreSQL test database ({uri}). "
-            f"Set TEST_DATABASE_URL to a reachable PostgreSQL instance. Error: {exc}"
-        )
-    finally:
-        engine.dispose()
+    last_exc = None
+    for _ in range(3):
+        engine = sa.create_engine(uri)
+        try:
+            with engine.connect() as conn:
+                conn.execute(sa.text("SELECT 1"))
+            return
+        except Exception as exc:
+            last_exc = exc
+            time.sleep(2)
+        finally:
+            engine.dispose()
+
+    pytest.fail(
+        f"Could not connect to PostgreSQL test database ({_redact_uri(uri)}). "
+        f"Set TEST_DATABASE_URL to a reachable PostgreSQL instance. Error: {last_exc}"
+    )
 
 
 @pytest.fixture(scope="session")
@@ -43,18 +60,19 @@ def pg_uri():
 
 @pytest.fixture(scope="session")
 def base_app(pg_uri):
-    """Create schema once per test session on the isolated PostgreSQL test database."""
+    """Ensure schema exists on the isolated PostgreSQL test database."""
     flask_app = create_app(TestingConfig)
+    expected_tables = {"users", "user_sessions", "documents", "document_permissions", "audit_logs", "auth_attempts"}
     with flask_app.app_context():
-        db.drop_all()
-        db.create_all()
+        existing = set(sa.inspect(db.engine).get_table_names())
+        if not expected_tables.issubset(existing):
+            db.create_all()
         db.session.remove()
 
     yield flask_app
 
     with flask_app.app_context():
         db.session.remove()
-        db.drop_all()
         db.engine.dispose()
 
 

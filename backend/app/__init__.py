@@ -3,6 +3,7 @@
 import sqlalchemy as sa
 from flask import Flask, jsonify, session
 from flask_wtf.csrf import CSRFError
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from app.extensions import cors, csrf, db, login_manager, migrate
 from app.models import User, UserSession
@@ -25,6 +26,7 @@ def create_app(config_object=Config) -> Flask:
         insecure_secret = "dev-only-insecure-key-change-in-production"
         if not app.config.get("SECRET_KEY") or app.config["SECRET_KEY"] == insecure_secret:
             raise RuntimeError("SECRET_KEY must be set to a strong secret in production.")
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_port=1)
 
     # Initialize extensions
     db.init_app(app)

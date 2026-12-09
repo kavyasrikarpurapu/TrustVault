@@ -37,12 +37,19 @@ def _normalize_database_url(raw_url: str) -> str:
                 import dns.resolver  # optional fallback via public resolvers
 
                 resolver = dns.resolver.Resolver(configure=False)
-                resolver.nameservers = ["8.8.8.8", "1.1.1.1"]
-                resolver.lifetime = 3.0
-                answers = resolver.resolve(host, "A")
-                ipv4 = str(answers[0])
-                new_query = f"{parsed.query}&hostaddr={ipv4}" if parsed.query else f"hostaddr={ipv4}"
-                normalized = urlunparse(parsed._replace(query=new_query))
+                resolver.nameservers = ["8.8.8.8", "1.1.1.1", "9.9.9.9"]
+                resolver.lifetime = 5.0
+                answers = None
+                for use_tcp in (False, False, True):
+                    try:
+                        answers = resolver.resolve(host, "A", tcp=use_tcp)
+                        break
+                    except Exception:
+                        continue
+                if answers:
+                    ipv4 = str(answers[0])
+                    new_query = f"{parsed.query}&hostaddr={ipv4}" if parsed.query else f"hostaddr={ipv4}"
+                    normalized = urlunparse(parsed._replace(query=new_query))
     except Exception:
         pass
 
@@ -67,7 +74,13 @@ class Config:
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     SQLALCHEMY_ENGINE_OPTIONS = {
         "pool_pre_ping": True,
-        "pool_recycle": 300,
+        "pool_recycle": 120,
+        "connect_args": {
+            "keepalives": 1,
+            "keepalives_idle": 30,
+            "keepalives_interval": 10,
+            "keepalives_count": 5,
+        },
     }
 
     # Cookie & session security
