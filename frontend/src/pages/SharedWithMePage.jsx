@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Download, Eye, Shield } from "lucide-react";
 import DocumentViewerModal from "../components/DocumentViewerModal";
 import SidebarLayout from "../components/SidebarLayout";
-import api from "../services/api";
+import api, { extractErrorMessage } from "../services/api";
 
 export default function SharedWithMePage() {
   const [documents, setDocuments] = useState([]);
@@ -40,8 +40,11 @@ export default function SharedWithMePage() {
       a.remove();
       URL.revokeObjectURL(url);
     } catch (err) {
-      setError(err.response?.data?.error || "Download rejected by server authorization.");
-      await loadShared();
+      const msg = await extractErrorMessage(err, "Download rejected by server authorization.");
+      setError(msg);
+      if (err.response?.status === 403 || err.response?.status === 404) {
+        await loadShared();
+      }
     }
   };
 

@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { Download, Eye, Share2, Trash2, Upload } from "lucide-react";
 import DocumentViewerModal from "../components/DocumentViewerModal";
 import SidebarLayout from "../components/SidebarLayout";
-import api from "../services/api";
+import api, { extractErrorMessage } from "../services/api";
 
 export default function MyDocumentsPage() {
   const [documents, setDocuments] = useState([]);
@@ -40,7 +40,7 @@ export default function MyDocumentsPage() {
       a.remove();
       URL.revokeObjectURL(url);
     } catch (err) {
-      setError(err.response?.data?.error || "Download failed.");
+      setError(await extractErrorMessage(err, "Download failed."));
     }
   };
 

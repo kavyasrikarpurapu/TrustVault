@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Download, Eye, Shield, X } from "lucide-react";
-import api from "../services/api";
+import api, { extractErrorMessage } from "../services/api";
 
 export default function DocumentViewerModal({ document, canDownload = false, onClose }) {
   const [loading, setLoading] = useState(true);
@@ -32,7 +32,8 @@ export default function DocumentViewerModal({ document, canDownload = false, onC
         }
       } catch (err) {
         if (active) {
-          setError(err.response?.data?.error || "Access denied or unable to load document.");
+          const msg = await extractErrorMessage(err, "Access denied or unable to load document.");
+          if (active) setError(msg);
         }
       } finally {
         if (active) setLoading(false);
@@ -63,7 +64,7 @@ export default function DocumentViewerModal({ document, canDownload = false, onC
       a.remove();
       URL.revokeObjectURL(url);
     } catch (err) {
-      setError(err.response?.data?.error || "Download rejected by server authorization.");
+      setError(await extractErrorMessage(err, "Download rejected by server authorization."));
     }
   };
 

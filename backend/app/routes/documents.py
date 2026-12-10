@@ -200,8 +200,9 @@ def _stream_authorized_document(doc_id: str, operation: str, as_attachment: bool
     doc = decision.document
     try:
         file_bytes = storage_service.get_object_bytes(doc.storage_key)
-    except StorageError:
-        return jsonify({"error": "Document storage unavailable."}), 500
+    except StorageError as exc:
+        current_app.logger.error("Storage read error for document %s: %s", doc.id, exc)
+        return jsonify({"error": f"Document storage unavailable: {exc}"}), 500
 
     audit_action = "DOCUMENT_DOWNLOADED" if as_attachment else "DOCUMENT_VIEWED"
     record_audit_event(

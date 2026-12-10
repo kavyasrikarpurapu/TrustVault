@@ -94,4 +94,20 @@ api.interceptors.response.use(
   }
 );
 
+export async function extractErrorMessage(err, fallback) {
+  const data = err.response?.data;
+  if (data instanceof Blob) {
+    try {
+      const text = await data.text();
+      const parsed = JSON.parse(text);
+      if (parsed?.error) return parsed.error;
+    } catch {
+      // Ignore non-JSON blob responses
+    }
+  } else if (data?.error) {
+    return data.error;
+  }
+  return fallback;
+}
+
 export default api;
