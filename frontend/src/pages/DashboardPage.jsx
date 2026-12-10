@@ -34,8 +34,10 @@ export default function DashboardPage() {
     <SidebarLayout>
       <div className="page-header">
         <div>
-          <h1 className="page-title">Security Dashboard</h1>
-          <p className="page-subtitle">Overview of your private vault, shared files, and recent audit activity.</p>
+          <h1 className="page-title">CipherNest Security Dashboard</h1>
+          <p className="page-subtitle">
+            Your Documents. Your Access. Your Control. Overview of your private vault, shared files, and recent audit activity.
+          </p>
         </div>
         <Link to="/upload" className="btn btn-primary">
           <Upload size={16} /> Quick Upload

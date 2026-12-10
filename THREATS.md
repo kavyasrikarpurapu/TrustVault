@@ -1,4 +1,6 @@
-# TrustVault Threat Model (`THREATS.md`)
+# CipherNest Threat Model (`THREATS.md`)
+
+> **CipherNest – Secure Document Management & Sharing Platform** — *Your Documents. Your Access. Your Control.*
 
 ## 1. Asset Identification
 1. **Private Document Contents**: Files uploaded by owners stored in private object storage (`StorageService`).
@@ -110,4 +112,4 @@
 1. **Full Database + Local Host Compromise**: Hash chaining in PostgreSQL detects partial edits, deletions, and reordering, **but hash chaining alone cannot prevent a database administrator with full DBA/host privileges from rewriting the entire chain from `id = 1`**. External anchoring mitigates this only when checkpoints are pushed to an independent write-once remote store (e.g., S3 Object Lock / external SIEM webhook) inaccessible to the DB admin.
 2. **In-Flight Streaming Window**: Because Flask streams document bytes after committing the authorization check, a revocation occurring *after* streaming has already begun cannot unsend bytes already written to the client's TCP socket. Once a recipient legitimately views or downloads bytes, client-side screen capture or local saving cannot be technically prevented.
 3. **Cross-Site Cookie Configuration**: Hosting frontend (`vercel.app`) and backend (`onrender.com`) on different domains requires `SESSION_COOKIE_SECURE=true` and `SESSION_COOKIE_SAMESITE=None` over HTTPS; browsers with strict third-party cookie blocking may restrict cross-site cookies unless a custom domain/subdomain (`api.yourdomain.com` + `app.yourdomain.com`) is used.
-4. **PDF JavaScript / Active Content**: Structural header/EOF checks confirm valid PDF framing, not full deep sanitization of embedded PDF actions; serving inline views with `Content-Security-Policy: sandbox` and `X-Content-Type-Options: nosniff` isolates execution risk from the TrustVault origin.
+4. **PDF JavaScript / Active Content**: Structural header/EOF checks confirm valid PDF framing, not full deep sanitization of embedded PDF actions; serving inline views with `Content-Security-Policy: sandbox` and `X-Content-Type-Options: nosniff` isolates execution risk from the CipherNest origin.

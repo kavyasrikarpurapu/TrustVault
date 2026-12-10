@@ -1,6 +1,6 @@
-# TrustVault – AI-Assisted Engineering Log (`PROMPTS.md`)
+# CipherNest – AI-Assisted Engineering Log (`PROMPTS.md`)
 
-This log documents the real development progression of TrustVault, including architectural decisions, issues caught during verification, fixes applied, and lessons learned. No fabricated history or unrun test results are recorded here.
+This log documents the real development progression of CipherNest (formerly TrustVault), including architectural decisions, issues caught during verification, fixes applied, and lessons learned. No fabricated history or unrun test results are recorded here.
 
 ---
 

@@ -18,7 +18,7 @@ from config import Config
 
 
 def create_app(config_object=Config) -> Flask:
-    """Create and configure the TrustVault Flask application."""
+    """Create and configure the CipherNest Flask application."""
     app = Flask(__name__)
     app.config.from_object(config_object)
 

@@ -1,4 +1,4 @@
-"""WSGI entry point for TrustVault Flask backend."""
+"""WSGI entry point for CipherNest Flask backend."""
 
 import os
 

@@ -37,7 +37,7 @@ class _FakeSupabaseBucket:
         return []
 
     def get_public_url(self, path: str):  # pragma: no cover - must never be invoked
-        raise AssertionError("get_public_url must never be called by TrustVault")
+        raise AssertionError("get_public_url must never be called by CipherNest")
 
 
 class _FakeSupabaseClient:

@@ -29,8 +29,8 @@ export default function SidebarLayout({ children }) {
             <Lock size={18} />
           </span>
           <div>
-            <span className="brand-title">TrustVault</span>
-            <span className="brand-subtitle">Zero-Trust Sharing</span>
+            <span className="brand-title">CipherNest</span>
+            <span className="brand-subtitle">Your Documents. Your Access. Your Control.</span>
           </div>
         </NavLink>
 

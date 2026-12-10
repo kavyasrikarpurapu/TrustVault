@@ -13,7 +13,7 @@ export default function LandingPage() {
             <span className="brand-icon">
               <Lock size={18} />
             </span>
-            <span className="brand-title">TrustVault</span>
+            <span className="brand-title">CipherNest</span>
           </Link>
 
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
@@ -44,8 +44,9 @@ export default function LandingPage() {
             Zero-Trust Document Sharing With Immediate Revocation
           </h1>
           <p className="hero-subtitle">
-            TrustVault keeps every uploaded file private by default, verifies every view and download
-            against PostgreSQL in real time, and records an immutable SHA-256 hash-chained audit log.
+            <strong>Your Documents. Your Access. Your Control.</strong> CipherNest keeps every uploaded
+            file private by default, verifies every view and download against PostgreSQL in real time,
+            and records an immutable SHA-256 hash-chained audit log.
           </p>
           <div style={{ display: "flex", justifyContent: "center", gap: 12, flexWrap: "wrap" }}>
             <Link to={user ? "/dashboard" : "/register"} className="btn btn-primary">
@@ -109,8 +110,8 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <section className="card" style={{ marginBottom: 64, padding: 28 }}>
-          <h2 style={{ fontSize: "1.25rem", marginBottom: 16 }}>How TrustVault Works</h2>
+        <section className="card" style={{ marginBottom: 40, padding: 28 }}>
+          <h2 style={{ fontSize: "1.25rem", marginBottom: 16 }}>How CipherNest Works</h2>
           <div className="feature-grid" style={{ marginTop: 0 }}>
             {[
               ["1. Upload Privately", "Files are sanitized, verified by content signature, and stored with opaque keys."],
@@ -128,6 +129,18 @@ export default function LandingPage() {
             ))}
           </div>
         </section>
+
+        <footer
+          style={{
+            borderTop: "1px solid var(--border-color)",
+            padding: "20px 0 36px",
+            textAlign: "center",
+            fontSize: "0.84rem",
+            color: "var(--text-muted)",
+          }}
+        >
+          &copy; {new Date().getFullYear()} CipherNest &ndash; Secure Document Management &amp; Sharing Platform. Your Documents. Your Access. Your Control.
+        </footer>
       </main>
     </div>
   );

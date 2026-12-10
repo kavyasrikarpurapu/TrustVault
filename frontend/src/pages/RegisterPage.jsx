@@ -51,13 +51,13 @@ export default function RegisterPage() {
         <span className="brand-icon">
           <Lock size={18} />
         </span>
-        <span className="brand-title" style={{ fontSize: "1.2rem" }}>TrustVault</span>
+        <span className="brand-title" style={{ fontSize: "1.2rem" }}>CipherNest</span>
       </Link>
 
       <div className="card auth-card">
-        <h1 style={{ fontSize: "1.4rem", marginBottom: 6 }}>Create your account</h1>
+        <h1 style={{ fontSize: "1.4rem", marginBottom: 6 }}>Create your CipherNest account</h1>
         <p style={{ color: "var(--text-secondary)", fontSize: "0.88rem", marginBottom: 20 }}>
-          Start sharing sensitive files with strict access control.
+          Your Documents. Your Access. Your Control. Start sharing sensitive files with strict access control.
         </p>
 
         {error && (

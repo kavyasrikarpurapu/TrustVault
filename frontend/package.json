@@ -1,5 +1,6 @@
 {
-  "name": "trustvault-frontend",
+  "name": "ciphernest-frontend",
+  "description": "CipherNest – Secure Document Management & Sharing Platform. Your Documents. Your Access. Your Control.",
   "private": true,
   "version": "1.0.0",
   "type": "module",

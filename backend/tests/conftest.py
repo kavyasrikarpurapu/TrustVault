@@ -30,7 +30,7 @@ def _verify_postgres_available(uri: str) -> None:
 
     if not uri or not uri.startswith("postgresql"):
         pytest.fail(
-            f"TrustVault security tests require a real PostgreSQL database (TEST_DATABASE_URL), got: {_redact_uri(uri)!r}"
+            f"CipherNest security tests require a real PostgreSQL database (TEST_DATABASE_URL), got: {_redact_uri(uri)!r}"
         )
     last_exc = None
     for _ in range(3):
@@ -156,7 +156,7 @@ def promote_to_admin(app, email: str) -> None:
         db.session.commit()
 
 
-def sample_pdf_bytes(text: str = "TrustVault Confidential") -> bytes:
+def sample_pdf_bytes(text: str = "CipherNest Confidential") -> bytes:
     """Minimal structurally valid PDF bytes."""
     body = f"%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\n% {text}\n%%EOF\n"
     return body.encode("utf-8")

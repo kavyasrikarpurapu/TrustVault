@@ -1,4 +1,4 @@
-"""SQLAlchemy ORM models for TrustVault."""
+"""SQLAlchemy ORM models for CipherNest."""
 
 import uuid
 from datetime import datetime, timezone
@@ -16,7 +16,7 @@ def utc_now() -> datetime:
 
 
 class User(UserMixin, db.Model):
-    """Registered TrustVault user with role-based access control."""
+    """Registered CipherNest user with role-based access control."""
 
     __tablename__ = "users"
 

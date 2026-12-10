@@ -1,4 +1,4 @@
-"""Application configuration for TrustVault."""
+"""Application configuration for CipherNest."""
 
 import os
 import socket

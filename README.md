@@ -1,6 +1,8 @@
-# TrustVault – Secure Document Sharing System
+# CipherNest – Secure Document Management & Sharing Platform
 
-TrustVault is a full-stack, zero-trust document sharing platform built with **React + Vite** and **Python Flask + PostgreSQL**. Every uploaded document is private by default, stored in private object storage without public URLs, authorized freshly against PostgreSQL on every request, immediately revocable, and recorded in a SHA-256 hash-chained audit trail.
+> **Your Documents. Your Access. Your Control.**
+
+CipherNest is a full-stack, zero-trust document sharing platform built with **React + Vite** and **Python Flask + PostgreSQL**. Every uploaded document is private by default, stored in private object storage without public URLs, authorized freshly against PostgreSQL on every request, immediately revocable, and recorded in a SHA-256 hash-chained audit trail.
 
 ---
 

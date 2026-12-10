@@ -1,4 +1,4 @@
-"""Private object storage abstraction for TrustVault.
+"""Private object storage abstraction for CipherNest.
 
 Supports:
 - "supabase": Private Supabase Storage bucket via the official Supabase Python SDK
