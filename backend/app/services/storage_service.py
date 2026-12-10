@@ -99,7 +99,11 @@ class StorageService:
             except StorageError:
                 raise
             except (StorageException, Exception) as exc:
-                raise StorageError("Failed to upload document to private Supabase Storage.") from exc
+                current_app.logger.error("Supabase Storage upload failed: %s", exc)
+                detail = str(exc).strip()[:200]
+                raise StorageError(
+                    f"Failed to upload document to private Supabase Storage ({detail})."
+                ) from exc
             return
 
         if backend == "s3":
@@ -135,7 +139,11 @@ class StorageService:
             except StorageError:
                 raise
             except (StorageException, Exception) as exc:
-                raise StorageError("Failed to retrieve document from private Supabase Storage.") from exc
+                current_app.logger.error("Supabase Storage download failed: %s", exc)
+                detail = str(exc).strip()[:200]
+                raise StorageError(
+                    f"Failed to retrieve document from private Supabase Storage ({detail})."
+                ) from exc
 
         if backend == "s3":
             bucket = current_app.config.get("S3_BUCKET_NAME")
@@ -162,7 +170,11 @@ class StorageService:
             except StorageError:
                 raise
             except (StorageException, Exception) as exc:
-                raise StorageError("Failed to delete document from private Supabase Storage.") from exc
+                current_app.logger.error("Supabase Storage delete failed: %s", exc)
+                detail = str(exc).strip()[:200]
+                raise StorageError(
+                    f"Failed to delete document from private Supabase Storage ({detail})."
+                ) from exc
             return
 
         if backend == "s3":
