@@ -31,7 +31,15 @@ export default function RegisterPage() {
       setSuccess("Account created! Redirecting to sign in...");
       setTimeout(() => navigate("/login"), 1200);
     } catch (err) {
-      setError(err.response?.data?.error || "Registration failed. Please check your details.");
+      if (err.response?.data?.error) {
+        setError(err.response.data.error);
+      } else if (!err.response) {
+        setError(
+          "Cannot reach the authentication server. Verify VITE_API_BASE_URL, CORS FRONTEND_URL, and that the backend is awake."
+        );
+      } else {
+        setError(err.message || `Registration failed (HTTP ${err.response.status}).`);
+      }
     } finally {
       setSubmitting(false);
     }

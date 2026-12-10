@@ -20,7 +20,15 @@ export default function LoginPage() {
       await login(email, password);
       navigate("/dashboard");
     } catch (err) {
-      setError(err.response?.data?.error || "Login failed. Check your credentials.");
+      if (err.response?.data?.error) {
+        setError(err.response.data.error);
+      } else if (!err.response) {
+        setError(
+          "Cannot reach the authentication server. Verify VITE_API_BASE_URL, CORS FRONTEND_URL, and that the backend is awake."
+        );
+      } else {
+        setError(err.message || `Login failed (HTTP ${err.response.status}).`);
+      }
     } finally {
       setSubmitting(false);
     }

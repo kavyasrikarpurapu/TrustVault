@@ -33,9 +33,14 @@ def create_app(config_object=Config) -> Flask:
     migrate.init_app(app, db, directory=app.config.get("MIGRATIONS_DIR"))
     login_manager.init_app(app)
     csrf.init_app(app)
+    allowed_origins = [
+        origin.strip().rstrip("/")
+        for origin in app.config["FRONTEND_URL"].split(",")
+        if origin.strip()
+    ]
     cors.init_app(
         app,
-        resources={r"/api/*": {"origins": [app.config["FRONTEND_URL"]]}},
+        resources={r"/api/*": {"origins": allowed_origins}},
         supports_credentials=True,
         allow_headers=["Content-Type", "X-CSRFToken", "X-CSRF-Token"],
         methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],

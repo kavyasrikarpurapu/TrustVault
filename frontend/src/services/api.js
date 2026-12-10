@@ -27,7 +27,13 @@ export async function refreshCsrfToken() {
     pendingCsrfPromise = api
       .get("/api/auth/csrf-token")
       .then((res) => {
-        csrfTokenMemory = res.data?.csrf_token || null;
+        const token = res.data?.csrf_token;
+        if (!token) {
+          throw new Error(
+            "Backend API did not return a CSRF token. Check VITE_API_BASE_URL and backend health."
+          );
+        }
+        csrfTokenMemory = token;
         return csrfTokenMemory;
       })
       .finally(() => {
